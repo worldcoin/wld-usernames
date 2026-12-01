@@ -1,6 +1,9 @@
 #![allow(clippy::pub_underscore_fields)]
 
-use alloy::sol_types::{sol, SolCall};
+use alloy::{
+	primitives::U256,
+	sol_types::{sol, SolCall},
+};
 use anyhow::bail;
 
 use crate::utils::decode_ens_name;
@@ -32,7 +35,7 @@ pub enum Method {
 	PubKey,
 	ContentHash,
 	Addr(Vec<u8>),
-	AddrMultichain,
+	AddrMultichain(Vec<u8>, U256),
 	InterfaceImplementer,
 	Text(Vec<u8>, String),
 }
@@ -58,7 +61,7 @@ impl resolveCall {
 			},
 			"f1cb7e06" => {
 				let addr = addr_2Call::abi_decode(&self.data, true)?;
-				Method::Addr(addr.node.to_vec())
+				Method::AddrMultichain(addr.node.to_vec(), addr.coinType)
 			},
 			"b8f2bbb4" => Method::InterfaceImplementer,
 			"59d1d43c" => {
@@ -72,5 +75,49 @@ impl resolveCall {
 		};
 
 		Ok(method)
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use alloy::primitives::{Bytes, B256};
+
+	use super::*;
+
+	fn resolve_request(data: Vec<u8>) -> resolveCall {
+		resolveCall {
+			name: Bytes::new(),
+			data: data.into(),
+		}
+	}
+
+	#[test]
+	fn multichain_addr_keeps_the_coin_type() {
+		let node = B256::repeat_byte(0x11);
+		let data = addr_2Call {
+			node,
+			coinType: U256::from(0),
+		}
+		.abi_encode();
+
+		let method = resolve_request(data).parse_method().unwrap();
+
+		assert!(matches!(
+			method,
+			Method::AddrMultichain(parsed_node, coin_type)
+				if parsed_node == node.to_vec() && coin_type == U256::ZERO
+		));
+	}
+
+	#[test]
+	fn legacy_addr_is_not_multichain() {
+		let data = addr_1Call {
+			node: B256::repeat_byte(0x11),
+		}
+		.abi_encode();
+
+		let method = resolve_request(data).parse_method().unwrap();
+
+		assert!(matches!(method, Method::Addr(_)));
 	}
 }

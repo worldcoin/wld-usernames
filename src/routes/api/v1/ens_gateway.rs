@@ -1,5 +1,5 @@
 use alloy::{
-	primitives::{keccak256, Address, U64},
+	primitives::{keccak256, Address, Bytes as AbiBytes, U256, U64},
 	signers::{local::PrivateKeySigner, Signature, Signer},
 	sol_types::{SolCall, SolValue},
 };
@@ -18,6 +18,11 @@ use crate::{
 	types::{ENSErrorResponse, ENSQueryPayload, ENSResponse, Method, Name, ResolveRequest},
 	utils::namehash,
 };
+
+const ETHEREUM_COIN_TYPE: U256 = U256::from_limbs([60, 0, 0, 0]);
+// ENSIP-11: EVM coin type = 0x80000000 | chain id (World Chain = 480).
+const WORLD_CHAIN_COIN_TYPE: U256 = U256::from_limbs([0x8000_0000 | 480, 0, 0, 0]);
+const SUPPORTED_COIN_TYPES: [U256; 2] = [ETHEREUM_COIN_TYPE, WORLD_CHAIN_COIN_TYPE];
 
 pub async fn ens_gateway_post(
 	Extension(config): ConfigExt,
@@ -99,7 +104,15 @@ async fn process_ens_request(
 
 			(Address::parse_checksummed(record.address, None).unwrap()).abi_encode()
 		},
-		Method::AddrMultichain | Method::Name => {
+		Method::AddrMultichain(node, coin_type) => {
+			if node != namehash(&name) {
+				return Err(ENSErrorResponse::new("Invalid node hash provided."));
+			}
+
+			let address = Address::parse_checksummed(record.address, None).unwrap();
+			encode_multichain_addr(address, coin_type)
+		},
+		Method::Name => {
 			return Err(ENSErrorResponse::new("Not implemented."));
 		},
 		_ => ().abi_encode(),
@@ -109,6 +122,15 @@ async fn process_ens_request(
 		.await
 		.map(|data| Json(ENSResponse { data }))
 		.map_err(|_| ENSErrorResponse::new("Failed to sign response."))
+}
+
+/// ENSIP-9 `addr(bytes32,uint256)` returns `bytes`, where empty bytes mean "no address for this coin type".
+fn encode_multichain_addr(address: Address, coin_type: U256) -> Vec<u8> {
+	if SUPPORTED_COIN_TYPES.contains(&coin_type) {
+		AbiBytes::copy_from_slice(address.as_slice()).abi_encode()
+	} else {
+		AbiBytes::new().abi_encode()
+	}
 }
 
 pub fn docs(op: aide::transform::TransformOperation) -> aide::transform::TransformOperation {
@@ -159,4 +181,40 @@ async fn sign_response(
 		"0x{}",
 		hex::encode((response, expires_at, signature.as_bytes().to_vec()).abi_encode_params())
 	))
+}
+
+#[cfg(test)]
+mod tests {
+	use alloy::primitives::address;
+
+	use super::*;
+
+	const ADDRESS: Address = address!("0x1111111111111111111111111111111111111111");
+
+	#[test]
+	fn supported_coin_types_return_the_address_as_bytes() {
+		for coin_type in SUPPORTED_COIN_TYPES {
+			let expected = AbiBytes::copy_from_slice(ADDRESS.as_slice()).abi_encode();
+
+			assert_eq!(encode_multichain_addr(ADDRESS, coin_type), expected);
+		}
+	}
+
+	#[test]
+	fn supported_coin_type_encoding_is_dynamic_bytes_not_a_padded_address() {
+		let encoded = encode_multichain_addr(ADDRESS, ETHEREUM_COIN_TYPE);
+
+		assert_eq!(encoded.len(), 96);
+		assert_ne!(encoded, ADDRESS.abi_encode());
+	}
+
+	#[test]
+	fn unsupported_coin_types_return_empty_bytes() {
+		for coin_type in [U256::ZERO, U256::from(2), U256::from(501), U256::MAX] {
+			assert_eq!(
+				encode_multichain_addr(ADDRESS, coin_type),
+				AbiBytes::new().abi_encode()
+			);
+		}
+	}
 }
