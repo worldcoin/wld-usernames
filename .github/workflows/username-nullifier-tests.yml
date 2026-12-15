@@ -35,9 +35,9 @@ jobs:
       REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: dtolnay/rust-toolchain@df81861324dc13be452535ce5e5c4456c25496bf # 1.86.0
+      - uses: dtolnay/rust-toolchain@532739a547c01aa70c7d8df1c06fd72b37f86102 # 1.90.0
         with:
-          toolchain: 1.86.0
+          toolchain: 1.90.0
           components: rustfmt, clippy
       - name: Full Rust test suite
         run: cargo test --locked
