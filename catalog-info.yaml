@@ -10,5 +10,5 @@
   - "code-lang:rust"
 "spec":
   "lifecycle": "production"
-  "owner": "product-eng-leads"
+  "owner": "protocol"
   "type": "service"
