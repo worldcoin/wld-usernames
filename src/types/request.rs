@@ -6,38 +6,6 @@ use url::Url;
 use super::{Address, VerificationLevel};
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct RegisterUsernamePayload {
-	/// 0x-prefixed hex string of the World ID proof.
-	proof: String,
-	/// 0x-prefixed hex string of the World ID merkle root.
-	merkle_root: String,
-	/// The requested username.
-	pub username: String,
-	/// The user's wallet address.
-	pub address: Address,
-	/// The user's profile picture URL.
-	pub profile_picture_url: Option<Url>,
-	/// The user's minimized profile picture URL.
-	pub minimized_profile_picture_url: Option<Url>,
-	/// 0x-prefixed hex string of the World ID nullifier hash.
-	pub nullifier_hash: String,
-	/// World ID verification level the user holds.
-	pub verification_level: VerificationLevel,
-}
-
-impl RegisterUsernamePayload {
-	#[allow(clippy::wrong_self_convention)]
-	pub fn into_proof(&self) -> Proof {
-		Proof {
-			proof: self.proof.clone(),
-			merkle_root: self.merkle_root.clone(),
-			nullifier_hash: self.nullifier_hash.clone(),
-			verification_level: self.verification_level.0,
-		}
-	}
-}
-
-#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct QueryMultiplePayload {
 	/// A list of addresses to resolve.
 	#[serde(default)]
@@ -77,34 +45,6 @@ pub struct UpdateUsernamePayload {
 }
 
 impl UpdateUsernamePayload {
-	#[allow(clippy::wrong_self_convention)]
-	pub fn into_proof(&self) -> Proof {
-		Proof {
-			proof: self.proof.clone(),
-			merkle_root: self.merkle_root.clone(),
-			nullifier_hash: self.nullifier_hash.clone(),
-			verification_level: self.verification_level.0,
-		}
-	}
-}
-
-#[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct RenamePayload {
-	/// 0x-prefixed hex string of the World ID proof.
-	proof: String,
-	/// 0x-prefixed hex string of the World ID merkle root.
-	merkle_root: String,
-	/// The username to migrate from.
-	pub old_username: String,
-	/// The username to migrate to.
-	pub new_username: String,
-	/// 0x-prefixed hex string of the World ID nullifier hash.
-	pub nullifier_hash: String,
-	/// World ID verification level the user holds.
-	pub verification_level: VerificationLevel,
-}
-
-impl RenamePayload {
 	#[allow(clippy::wrong_self_convention)]
 	pub fn into_proof(&self) -> Proof {
 		Proof {

@@ -1,10 +1,6 @@
 //! Integration tests use TEST_DATABASE_URL / TEST_REDIS_URL and a local mock verifier.
-use super::{
-	delete_profile_picture::delete_profile_picture, register_username::register_username,
-	rename::rename, update_record::update_record,
-};
+use super::{delete_profile_picture::delete_profile_picture, update_record::update_record};
 use crate::{
-	blocklist::Blocklist,
 	config::{Config, Db, Environment},
 	nullifier::canonical_nullifier,
 };
@@ -37,25 +33,19 @@ async fn fixture(pool: &PgPool, verifier_status: u16) -> (Router, MockServer) {
 		.await;
 	let mut config = Config::test_config(Environment::Development);
 	config.developer_portal_url = verifier.uri();
-	// Use a nonmatching substring: an empty substring blocks every name.
-	let blocklist = Blocklist::new("reserved", "blockedword");
 	let app = Router::new()
-		.route("/register", post(register_username))
 		.route("/:name", post(update_record))
-		.route("/rename", post(rename))
 		.route("/profile-picture", delete(delete_profile_picture))
 		.layer(Extension(Arc::new(config)))
 		.layer(Extension(Db {
 			read_only: pool.clone(),
 			read_write: pool.clone(),
-		}))
-		.layer(Extension(Arc::new(blocklist)));
+		}));
 	(app, verifier)
 }
 
-fn registration(username: &str, nullifier: &str, address: &str) -> Value {
+fn update_payload(nullifier: &str, address: &str) -> Value {
 	json!({
-		"username": username,
 		"address": address,
 		"nullifier_hash": nullifier,
 		"verification_level": "orb",
@@ -93,10 +83,6 @@ impl TestData {
 
 	fn nullifier(&self, suffix: &str) -> String {
 		format!("{}{suffix}", self.id)
-	}
-
-	fn registration(&self, name: &str, nullifier: &str) -> Value {
-		registration(&self.name(name), nullifier, &self.address)
 	}
 
 	async fn count(&self) -> i64 {
@@ -160,120 +146,75 @@ where
 }
 
 #[tokio::test]
-async fn equivalent_nullifiers_cannot_register_twice() {
-	with_database(|test| async move {
-		let (app, verifier) = fixture(&test.pool, 200).await;
-		let nullifier = test.nullifier("a");
-		let raw = format!("0X000{}", nullifier.to_uppercase());
-		assert_eq!(
-			send(app.clone(), "/register", test.registration("a", &raw)).await,
-			StatusCode::CREATED
-		);
-		for variant in [
-			format!("0x{nullifier}"),
-			nullifier.clone(),
-			format!("000{nullifier}"),
-			raw,
-		] {
-			assert_eq!(
-				send(app.clone(), "/register", test.registration("b", &variant)).await,
-				StatusCode::UNPROCESSABLE_ENTITY
-			);
-		}
-		assert_eq!(
-			test.stored().await,
-			canonical_nullifier(&nullifier).unwrap().to_string()
-		);
-		assert_eq!(
-			send(
-				app,
-				"/register",
-				test.registration("c", &test.nullifier("b"))
-			)
-			.await,
-			StatusCode::CREATED
-		);
-		for request in verifier.received_requests().await.unwrap() {
-			let body: Value = request.body_json().unwrap();
-			let value = body["nullifier_hash"].as_str().unwrap();
-			assert_eq!(canonical_nullifier(value).unwrap().to_string(), value);
-		}
-	})
-	.await;
-}
-
-#[tokio::test]
-async fn invalid_nullifier_or_proof_never_writes() {
-	with_database(|test| async move {
-		let (app, verifier) = fixture(&test.pool, 400).await;
-		assert_eq!(
-			send(app.clone(), "/register", test.registration("a", "0xg")).await,
-			StatusCode::UNPROCESSABLE_ENTITY
-		);
-		assert!(verifier.received_requests().await.unwrap().is_empty());
-		assert_eq!(
-			send(
-				app,
-				"/register",
-				test.registration("a", &test.nullifier("a"))
-			)
-			.await,
-			StatusCode::UNPROCESSABLE_ENTITY
-		);
-		assert_eq!(test.count().await, 0);
-	})
-	.await;
-}
-
-#[tokio::test]
-async fn concurrent_registrations_return_one_conflict() {
-	with_database(|test| async move {
-		let (app, _verifier) = fixture(&test.pool, 200).await;
-		let nullifier = test.nullifier("a");
-		let (first, second) = tokio::join!(
-			send(
-				app.clone(),
-				"/register",
-				test.registration("a", &format!("0X0{}", nullifier.to_uppercase()))
-			),
-			send(app, "/register", test.registration("b", &nullifier)),
-		);
-		assert!(matches!(
-			(first, second),
-			(StatusCode::CREATED, StatusCode::UNPROCESSABLE_ENTITY)
-				| (StatusCode::UNPROCESSABLE_ENTITY, StatusCode::CREATED)
-		));
-		assert_eq!(test.count().await, 1);
-	})
-	.await;
-}
-
-#[tokio::test]
-async fn legacy_encoding_stays_owned_and_reserved() {
+async fn legacy_record_update_compares_numeric_owners() {
 	with_database(|test| async move {
 		let raw = test.seed_legacy().await;
-		let (app, _verifier) = fixture(&test.pool, 200).await;
+		let (app, verifier) = fixture(&test.pool, 200).await;
 		let nullifier = test.nullifier("a");
-		assert_eq!(
-			send(app.clone(), "/register", test.registration("b", &nullifier)).await,
-			StatusCode::UNPROCESSABLE_ENTITY
-		);
-		let mut update = test.registration("a", &nullifier);
-		update.as_object_mut().unwrap().remove("username");
 		let path = format!("/{}", test.name("a"));
 		assert_eq!(
-			send(app.clone(), &path, update.clone()).await,
+			send(
+				app.clone(),
+				&path,
+				update_payload(&nullifier, &test.address)
+			)
+			.await,
 			StatusCode::OK
 		);
-		update["nullifier_hash"] = json!(test.nullifier("b"));
-		assert_eq!(send(app, &path, update).await, StatusCode::UNAUTHORIZED);
+		assert_eq!(
+			send(
+				app,
+				&path,
+				update_payload(&test.nullifier("b"), &test.address)
+			)
+			.await,
+			StatusCode::UNAUTHORIZED
+		);
+		let requests = verifier.received_requests().await.unwrap();
+		assert_eq!(requests.len(), 1);
+		let request: Value = requests[0].body_json().unwrap();
+		assert_eq!(
+			request["nullifier_hash"],
+			canonical_nullifier(&nullifier).unwrap().to_string()
+		);
 		assert_eq!(test.stored().await, raw);
 	})
 	.await;
 }
 
 #[tokio::test]
-async fn legacy_rename_and_delete_compare_numeric_owners() {
+async fn invalid_nullifier_or_proof_cannot_update_record() {
+	with_database(|test| async move {
+		test.seed_legacy().await;
+		let (app, verifier) = fixture(&test.pool, 400).await;
+		let path = format!("/{}", test.name("a"));
+		let mut update = update_payload("0xg", &test.address);
+		update["profile_picture_url"] = json!("https://example.invalid/picture.png");
+		assert_eq!(
+			send(app.clone(), &path, update.clone()).await,
+			StatusCode::UNPROCESSABLE_ENTITY
+		);
+		assert!(verifier.received_requests().await.unwrap().is_empty());
+
+		update["nullifier_hash"] = json!(test.nullifier("a"));
+		assert_eq!(
+			send(app, &path, update).await,
+			StatusCode::UNPROCESSABLE_ENTITY
+		);
+		assert_eq!(verifier.received_requests().await.unwrap().len(), 1);
+		let picture: Option<String> =
+			sqlx::query_scalar("SELECT profile_picture_url FROM names WHERE username = $1")
+				.bind(test.name("a"))
+				.fetch_one(&test.pool)
+				.await
+				.unwrap();
+		assert!(picture.is_none());
+	})
+	.await;
+}
+
+#[tokio::test]
+async fn legacy_profile_picture_delete_compares_numeric_owners() {
 	with_database(|test| async move {
 		let redis_url = std::env::var("TEST_REDIS_URL")
 			.expect("Set TEST_REDIS_URL to integration-test Redis");
@@ -282,12 +223,6 @@ async fn legacy_rename_and_delete_compare_numeric_owners() {
 		let (app, _verifier) = fixture(&test.pool, 200).await;
 		let app = app.layer(Extension(redis));
 		test.seed_legacy().await;
-		let mut rename_body = json!({"old_username":test.name("a"),"new_username":test.name("b"),
-			"nullifier_hash":test.nullifier("b"),"verification_level":"orb",
-			"proof":"mock-proof","merkle_root":"0x01"});
-		assert_eq!(send(app.clone(), "/rename", rename_body.clone()).await, StatusCode::UNAUTHORIZED);
-		rename_body["nullifier_hash"] = json!(test.nullifier("a"));
-		assert_eq!(send(app.clone(), "/rename", rename_body).await, StatusCode::OK);
 		let query = format!("/profile-picture?address={}&nullifier_hash={}&verification_level=orb&proof=mock-proof&merkle_root=0x01", test.address, test.nullifier("b"));
 		let response = app.clone().oneshot(Request::delete(&query).body(Body::empty()).unwrap()).await.unwrap();
 		assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
@@ -296,7 +231,7 @@ async fn legacy_rename_and_delete_compare_numeric_owners() {
 		std::env::set_var("MARBLE_CDN_URL", "https://marble.example.invalid");
 		sqlx::query("UPDATE names SET profile_picture_url=$1 WHERE username=$2")
 			.bind(format!("https://marble.example.invalid/{}.png", test.address.to_lowercase()))
-			.bind(test.name("b")).execute(&test.pool).await.unwrap();
+			.bind(test.name("a")).execute(&test.pool).await.unwrap();
 		let query = query.replace(&test.nullifier("b"), &format!("000{}", test.nullifier("a")));
 		let response = app.oneshot(Request::delete(query).body(Body::empty()).unwrap()).await.unwrap();
 		assert_eq!(response.status(), StatusCode::NO_CONTENT);

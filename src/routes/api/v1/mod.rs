@@ -12,20 +12,16 @@ mod internal;
 mod profile_picture;
 mod query_multiple;
 mod query_single;
-mod register_username;
-mod rename;
 mod search;
 mod update_record;
 
 use avatar::{avatar, docs as avatar_docs};
 use delete_profile_picture::{delete_profile_picture, docs as delete_profile_picture_docs};
 use ens_gateway::{docs as ens_gateway_docs, ens_gateway_get, ens_gateway_post};
-use http::Method;
+use http::{Method, StatusCode};
 use profile_picture::upload_profile_picture;
 use query_multiple::{docs as query_multiple_docs, query_multiple};
 use query_single::{docs as query_single_docs, query_single, validate_address};
-use register_username::{docs as register_username_docs, register_username};
-use rename::{docs as rename_docs, rename};
 use search::{docs as search_docs, search};
 use tower_http::cors::{Any, CorsLayer};
 use update_record::{docs as update_record_docs, update_record};
@@ -55,11 +51,9 @@ pub fn handler() -> ApiRouter {
 		.layer(cors.clone())
 		.api_route("/avatar/:name", get_with(avatar, avatar_docs))
 		.layer(cors.clone())
-		.api_route("/rename", post_with(rename, rename_docs))
-		.api_route(
-			"/register",
-			post_with(register_username, register_username_docs),
-		)
+		// Keep these retired paths from falling through to POST /:name.
+		.route("/rename", axum_post(|| async { StatusCode::GONE }))
+		.route("/register", axum_post(|| async { StatusCode::GONE }))
 		.api_route(
 			"/:name",
 			get_with(query_single, query_single_docs)

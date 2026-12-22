@@ -5702,18 +5702,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sqlxinsert"
-version = "0.11.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "371a2005ee00d00cfa98691eddbd670131ba4033c0403008605ed592f480d76f"
-dependencies = [
- "async-trait",
- "quote",
- "sqlx",
- "syn 2.0.96",
-]
-
-[[package]]
 name = "stable_deref_trait"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7015,7 +7003,6 @@ dependencies = [
  "serde_json",
  "sha2",
  "sqlx",
- "sqlxinsert",
  "subtle",
  "thiserror 1.0.69",
  "tokio",
