@@ -14,7 +14,7 @@
 
 use std::{str::FromStr, sync::LazyLock};
 
-use alloy::primitives::Address;
+use alloy_primitives::Address;
 use redis::{aio::ConnectionManager, AsyncCommands};
 
 use crate::utils::ONE_MINUTE_IN_SECONDS;

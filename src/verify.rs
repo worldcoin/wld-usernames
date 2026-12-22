@@ -39,7 +39,7 @@ struct VerificationRequest {
 /// # Errors
 ///
 /// Errors if the proof is invalid (`Error::Verification`), or if there's an error validating the proof.
-pub async fn dev_portal_verify_proof<V: alloy::sol_types::SolValue + Send>(
+pub async fn dev_portal_verify_proof<V: alloy_sol_types::SolValue + Send>(
 	proof: Proof,
 	app_id: String,
 	action: &str,
