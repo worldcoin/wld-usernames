@@ -78,8 +78,8 @@ async fn handle_delete_username(
 
 /// Dev/internal endpoint: deletes a username record by wallet address.
 ///
-/// Intended for use by app-backend e2e tests to clean up rows created via
-/// `POST /v1/usernames/register`. It is gated by the same dev/e2e config flag
+/// Intended for use by app-backend e2e tests to clean up username fixtures.
+/// It is gated by the same dev/e2e config flag
 /// pattern used for `x-e2e-skip-attestation`: callers must run in Development
 /// or Staging **and** send `x-e2e-skip-attestation: true`. Any other case
 /// returns 403 Forbidden.

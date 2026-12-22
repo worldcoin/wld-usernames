@@ -2,6 +2,10 @@
 
 This is our open source implementation of ENS compatible Usernames
 
+Username registration and renaming are closed. `POST /api/v1/register` and
+`POST /api/v1/rename` return `410 Gone`. Existing usernames and historical
+aliases still resolve.
+
 ## Prerequisite
 
 In order to use `sqlx` commands, you need to install `sqlx-cli`

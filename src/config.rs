@@ -16,24 +16,11 @@ use std::{
 };
 use tokio::sync::OnceCell;
 
-use crate::{
-	attestation::JwksCache,
-	blocklist::{Blocklist, BlocklistExt},
-	search::OpenSearchClient,
-};
+use crate::{attestation::JwksCache, search::OpenSearchClient};
 
 #[allow(clippy::module_name_repetitions)]
 pub type ConfigExt = Extension<Arc<Config>>;
 
-// `(?-u)` disables Unicode mode so `\w` and `\d` mean ASCII `[0-9A-Za-z_]` /
-// `[0-9]` only. Without it, Rust's regex crate treats `\w`/`\d` as Unicode-aware,
-// so Cyrillic/other homoglyphs (e.g. `vit\u{0430}lik`) and non-ASCII digits
-// satisfy the middle of a username and can be registered to impersonate a
-// look-alike name. Reported via HackerOne #3699374 and #3704866.
-pub static USERNAME_REGEX: LazyLock<Regex> =
-	LazyLock::new(|| Regex::new(r"(?-u)^[a-z]\w{2,13}[a-z0-9]$").unwrap());
-pub static DEVICE_USERNAME_REGEX: LazyLock<Regex> =
-	LazyLock::new(|| Regex::new(r"(?-u)^[a-z]\w{2,13}[a-z0-9]\.\d{4}$").unwrap());
 pub static USERNAME_SEARCH_REGEX: LazyLock<Regex> =
 	LazyLock::new(|| Regex::new(r"(?-u)^[a-z]\w{0,13}([a-z0-9](\.\d{1,4})?)$").unwrap());
 
@@ -100,7 +87,6 @@ pub struct Config {
 	db_client: Option<PgPool>,
 	db_read_client: Option<PgPool>,
 	redis_pool: Option<ConnectionManagerDebug>,
-	blocklist: Option<Blocklist>,
 	s3_client: S3Client,
 }
 #[derive(Clone)]
@@ -130,13 +116,6 @@ impl Config {
 		let environment: Environment = env::var("APP_ENV")
 			.context("APP_ENV environment variable not set")?
 			.parse()?;
-
-		let blocklist = Blocklist::new(
-			&env::var("RESERVED_USERNAMES")
-				.context("RESERVED_USERNAMES environment variable not set")?,
-			&env::var("BLOCKED_SUBSTRINGS")
-				.context("BLOCKED_SUBSTRINGS environment variable not set")?,
-		);
 
 		let whitelisted_avatar_domains =
 			env::var("WHITELISTED_AVATAR_DOMAINS").ok().map(|domains| {
@@ -211,7 +190,6 @@ impl Config {
 			search_opensearch_timeout,
 			db_client: Some(db_client),
 			db_read_client: Some(db_read_client),
-			blocklist: Some(blocklist),
 			ens_domain: env::var("ENS_DOMAIN")
 				.context("ENS_DOMAIN environment variable not set")?,
 			private_key: env::var("PRIVATE_KEY")
@@ -249,10 +227,6 @@ impl Config {
 
 	pub fn get_redis_connection(&self) -> ConnectionManager {
 		self.redis_pool.as_ref().unwrap().connection.clone()
-	}
-
-	pub fn blocklist_extension(&mut self) -> BlocklistExt {
-		Extension(Arc::new(self.blocklist.take().unwrap()))
 	}
 
 	pub fn extension(self) -> ConfigExt {
@@ -319,7 +293,6 @@ impl Config {
 					.region(aws_sdk_s3::config::Region::new("us-east-1"))
 					.build(),
 			),
-			blocklist: None,
 		}
 	}
 }
@@ -393,39 +366,7 @@ mod attestation_issuer_tests {
 
 #[cfg(test)]
 mod regex_tests {
-	use super::{DEVICE_USERNAME_REGEX, USERNAME_REGEX, USERNAME_SEARCH_REGEX};
-
-	#[test]
-	fn accepts_valid_ascii_usernames() {
-		for u in ["abcd", "vitalik", "alice1", "bob_the_builder"] {
-			assert!(USERNAME_REGEX.is_match(u), "should accept {u}");
-		}
-	}
-
-	#[test]
-	fn rejects_non_ascii_homoglyphs() {
-		// Cyrillic 'а' (U+0430) is visually identical to ASCII 'a'.
-		assert!(
-			!USERNAME_REGEX.is_match("vit\u{0430}lik"),
-			"Unicode homoglyph must be rejected (HackerOne #3699374 / #3704866)"
-		);
-		// Other non-ASCII word characters anywhere in the name.
-		for u in [
-			"\u{0430}dmin1",   // leading Cyrillic 'а'
-			"v\u{0456}talik",  // Cyrillic 'і'
-			"vitalik\u{200b}", // trailing zero-width space
-		] {
-			assert!(!USERNAME_REGEX.is_match(u), "should reject {u:?}");
-		}
-	}
-
-	#[test]
-	fn device_regex_rejects_non_ascii() {
-		assert!(DEVICE_USERNAME_REGEX.is_match("vitalik.1234"));
-		// Arabic-Indic digits must not satisfy the \d{4} device suffix.
-		assert!(!DEVICE_USERNAME_REGEX.is_match("vitalik.\u{0661}\u{0662}\u{0663}\u{0664}"));
-		assert!(!DEVICE_USERNAME_REGEX.is_match("vit\u{0430}lik.1234"));
-	}
+	use super::USERNAME_SEARCH_REGEX;
 
 	#[test]
 	fn search_regex_is_ascii_only() {

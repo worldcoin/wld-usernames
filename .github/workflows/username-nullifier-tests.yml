@@ -52,7 +52,5 @@ jobs:
           rustfmt --check --edition 2021
           src/nullifier.rs
           src/routes/api/v1/nullifier_tests.rs
-          src/routes/api/v1/register_username.rs
-          src/routes/api/v1/rename.rs
           src/routes/api/v1/update_record.rs
           src/routes/api/v1/delete_profile_picture.rs
