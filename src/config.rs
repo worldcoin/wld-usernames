@@ -9,7 +9,6 @@ use sqlx::{migrate::MigrateError, postgres::PgPoolOptions, PgPool};
 use std::{
 	env::{self, VarError},
 	fmt::{self, Debug, Formatter},
-	num::ParseIntError,
 	str::FromStr,
 	sync::{Arc, LazyLock},
 	time::Duration,
@@ -78,8 +77,6 @@ impl FromStr for Environment {
 #[derive(Debug)]
 pub struct Config {
 	pub wld_app_id: AppId,
-	pub ens_domain: String,
-	pub private_key: String,
 	pub developer_portal_url: String,
 	pub attestation_jwks_url: String,
 	/// Host of `attestation_jwks_url`, used as the expected `iss` on attestation
@@ -115,8 +112,6 @@ pub enum Error {
 	Env(#[from] VarError),
 	#[error(transparent)]
 	Sqlx(#[from] sqlx::Error),
-	#[error(transparent)]
-	ChainId(#[from] ParseIntError),
 	#[error(transparent)]
 	EnvWithContext(#[from] anyhow::Error),
 	#[error(transparent)]
@@ -212,10 +207,6 @@ impl Config {
 			db_client: Some(db_client),
 			db_read_client: Some(db_read_client),
 			blocklist: Some(blocklist),
-			ens_domain: env::var("ENS_DOMAIN")
-				.context("ENS_DOMAIN environment variable not set")?,
-			private_key: env::var("PRIVATE_KEY")
-				.context("PRIVATE_KEY environment variable not set")?,
 			wld_app_id: unsafe {
 				AppId::new_unchecked(
 					env::var("WLD_APP_ID").context("WLD_APP_ID environment variable not set")?,
@@ -302,8 +293,6 @@ impl Config {
 			environment: env,
 			search_opensearch_timeout: Duration::from_millis(2000),
 			wld_app_id: unsafe { AppId::new_unchecked("app_test_app_id".to_string()) },
-			ens_domain: "test.eth".to_string(),
-			private_key: "test_private_key".to_string(),
 			developer_portal_url: "http://test.com".to_string(),
 			attestation_jwks_url: "https://attestation.worldcoin.org/.well-known/jwks.json"
 				.to_string(),

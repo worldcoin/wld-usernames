@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use alloy::primitives::Address;
+use alloy_primitives::Address;
 use axum::{
 	extract::Path,
 	response::{IntoResponse, Redirect, Response},

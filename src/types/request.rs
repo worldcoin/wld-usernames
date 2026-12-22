@@ -142,12 +142,6 @@ impl DeleteProfilePicturePayload {
 	}
 }
 
-#[derive(Debug, Deserialize, JsonSchema)]
-pub struct ENSQueryPayload {
-	pub data: String,
-	pub sender: Address,
-}
-
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct UpdateProfilePicturePayload {
 	/// 0x-prefixed hex string of the World ID proof.

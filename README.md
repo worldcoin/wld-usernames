@@ -1,6 +1,6 @@
 # World Usernames
 
-This is our open source implementation of ENS compatible Usernames
+This service powers World App username registration, lookup, and search.
 
 ## Prerequisite
 
@@ -32,7 +32,6 @@ cargo sqlx prepare
 ## 🛳️ Finding Deployments
 
 [Production Deployment](https://usernames.worldcoin.org/docs)
-[ENS Resolver](https://etherscan.io/address/0xB4E36A6C3403137d8fdaf4e91b91D1aBC2caF3Dd)
 
 ## 🧪 Dev/E2E Endpoints
 

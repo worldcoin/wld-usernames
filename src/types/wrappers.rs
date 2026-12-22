@@ -6,18 +6,18 @@ use std::{fmt, fmt::Display, ops::Deref, str::FromStr};
 /// 0x-prefixed hex string representing an Ethereum address.
 #[repr(transparent)]
 #[derive(Debug, Serialize, Deserialize)]
-pub struct Address(pub alloy::primitives::Address);
+pub struct Address(pub alloy_primitives::Address);
 
 impl Address {
 	pub fn from_string(s: &str) -> anyhow::Result<Self> {
-		let address = alloy::primitives::Address::from_str(s)
+		let address = alloy_primitives::Address::from_str(s)
 			.map_err(|e| anyhow::anyhow!("Failed to parse address: {}", e))?;
 		Ok(Self(address))
 	}
 }
 
 impl Deref for Address {
-	type Target = alloy::primitives::Address;
+	type Target = alloy_primitives::Address;
 
 	fn deref(&self) -> &Self::Target {
 		&self.0

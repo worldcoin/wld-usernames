@@ -139,7 +139,7 @@ where
 	let data = TestData {
 		pool,
 		address: format!("0x00000000{id}")
-			.parse::<alloy::primitives::Address>()
+			.parse::<alloy_primitives::Address>()
 			.unwrap()
 			.to_checksum(None),
 		id,

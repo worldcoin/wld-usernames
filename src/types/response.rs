@@ -7,12 +7,6 @@ use url::Url;
 
 use super::{Address, Name, NameSearch};
 
-#[derive(Debug, Serialize, Deserialize, JsonSchema, OperationIo)]
-pub struct ENSResponse {
-	/// 0x-prefixed hex string containing the result data.
-	pub data: String,
-}
-
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct UsernameRecord {
 	/// The user's World App username.

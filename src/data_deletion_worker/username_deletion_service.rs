@@ -1,4 +1,4 @@
-use alloy::primitives::Address;
+use alloy_primitives::Address;
 use async_trait::async_trait;
 use redis::aio::ConnectionManager;
 use sqlx::PgPool;

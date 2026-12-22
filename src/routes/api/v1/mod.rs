@@ -7,7 +7,6 @@ use std::sync::Arc;
 
 mod avatar;
 mod delete_profile_picture;
-mod ens_gateway;
 mod internal;
 mod profile_picture;
 mod query_multiple;
@@ -19,7 +18,6 @@ mod update_record;
 
 use avatar::{avatar, docs as avatar_docs};
 use delete_profile_picture::{delete_profile_picture, docs as delete_profile_picture_docs};
-use ens_gateway::{docs as ens_gateway_docs, ens_gateway_get, ens_gateway_post};
 use http::Method;
 use profile_picture::upload_profile_picture;
 use query_multiple::{docs as query_multiple_docs, query_multiple};
@@ -42,15 +40,6 @@ pub fn handler() -> ApiRouter {
 	.allow_headers(Any); // Allow any headers
 
 	ApiRouter::new()
-		.api_route("/ens", post_with(ens_gateway_post, ens_gateway_docs))
-		.layer(cors.clone())
-		.api_route("/ens/", post_with(ens_gateway_post, ens_gateway_docs))
-		.layer(cors.clone())
-		.api_route(
-			"/ens/:sender/:data",
-			get_with(ens_gateway_get, ens_gateway_docs),
-		)
-		.layer(cors.clone())
 		.api_route("/query", post_with(query_multiple, query_multiple_docs))
 		.layer(cors.clone())
 		.api_route("/avatar/:name", get_with(avatar, avatar_docs))
