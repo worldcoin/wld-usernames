@@ -10,5 +10,6 @@
   - "code-lang:rust"
 "spec":
   "lifecycle": "production"
-  "owner": "product-eng-leads"
+  "owner": "protocol"
+  "system": "wld-usernames"
   "type": "service"
